@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# OfficeMind — dual licensed: AGPLv3/GPLv3 (public) or commercial. See LICENSE-COMMERCIAL.md.
+#
+# Quality gate for the desktop application: type-check, lint, unit/integration
+# tests, and a release build of the portable binary on Windows (the only target
+# the product ships for).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (type-check + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Build
+        run: npx vite build
+      - name: License audit (npm dependencies)
+        run: node scripts/check-licenses.mjs --warn-only
+
+  rust:
+    name: Backend (fmt, clippy, tests)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Tauri needs the frontend bundle to exist before the Rust build.
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npx vite build
+
+      - name: rustfmt
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+
+      - name: clippy (warnings are errors)
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets
+
+      - name: License audit (cargo dependencies)
+        run: node scripts/check-licenses.mjs
+
+      - name: SBOM
+        run: node scripts/sbom.mjs
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: |
+            docs/sbom.cdx.json
+            THIRD_PARTY_NOTICES
+          if-no-files-found: warn
+
+  release-binary:
+    name: Portable .exe
+    # Only build the binary on main; PRs get the checks above.
+    if: github.event_name != 'pull_request'
+    needs: [frontend, rust]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - name: Build portable binary
+        run: npx tauri build --no-bundle
+
+      - name: Assemble portable folder
+        shell: pwsh
+        run: ./scripts/package-portable.ps1 -SkipBuild
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: officemind-portable-windows
+          path: dist-portable/
+          retention-days: 14

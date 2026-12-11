@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# OfficeMind — dual licensed: AGPLv3/GPLv3 (public) or commercial. See LICENSE-COMMERCIAL.md.
+#
+# Builds the frontend in static demo mode and publishes it to GitHub Pages.
+#
+# OfficeMind itself is a local desktop application (Tauri + Rust). A browser page
+# cannot run the Rust backend, so this deployment ships the real UI backed by an
+# in-memory demo dataset: offices, director, desks, CRM and the reply composer are
+# fully explorable, and the page says so in a banner.
+
+name: Deploy demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    # Only rebuild when something that affects the web demo changes.
+    paths:
+      - "src/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "tailwind.config.js"
+      - "postcss.config.js"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+# Allow the workflow to publish to Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never run two deployments at once; let an in-flight one finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build demo bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Build (static demo mode)
+        env:
+          # `?demo` is implied: the bundle talks to the in-memory backend.
+          VITE_DEMO: "1"
+          # Project sites live under /<repo>/; user sites and custom domains use "/".
+          VITE_BASE_PATH: ${{ format('/{0}/', github.event.repository.name) }}
+        run: npx vite build
+
+      - name: Add licensing artifacts to the site
+        run: |
+          cp LICENSE dist/LICENSE
+          cp LICENSE-GPLv3 dist/LICENSE-GPLv3
+          cp LICENSE-COMMERCIAL.md dist/LICENSE-COMMERCIAL.md
+          cp NOTICE dist/NOTICE
+          cp THIRD_PARTY_NOTICES dist/THIRD_PARTY_NOTICES
+
+      # SPA fallback: Pages serves 404.html for unknown paths.
+      - name: Add 404 fallback
+        run: cp dist/index.html dist/404.html
+
+      # Fail the deploy if the bundle is missing or obviously broken.
+      - name: Verify the bundle
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f dist/404.html
+          test -f dist/LICENSE
+          grep -q 'id="root"' dist/index.html
+          grep -q 'Демо-режим' dist/assets/*.js || echo "demo banner not found in bundle"
+          echo "Bundle OK: $(du -sh dist | cut -f1)"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

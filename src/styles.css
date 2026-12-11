@@ -1,0 +1,266 @@
+﻿/* SPDX-License-Identifier: AGPL-3.0-or-later
+ * OfficeMind вЂ” dual licensed: AGPLv3/GPLv3 (public) or commercial. See LICENSE-COMMERCIAL.md. */
+
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-white/[0.06];
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    @apply bg-void-950 font-sans text-base text-slate-200;
+    /* Futuristic: deep void with plasma and flux nebulae plus a faint grid. */
+    background-image:
+      radial-gradient(1100px 620px at 8% -8%, rgba(0, 229, 192, 0.10), transparent 62%),
+      radial-gradient(900px 520px at 92% -4%, rgba(255, 92, 212, 0.07), transparent 60%),
+      radial-gradient(1200px 800px at 50% 118%, rgba(76, 141, 255, 0.08), transparent 65%),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+      linear-gradient(to right, rgba(255, 255, 255, 0.014) 1px, transparent 1px);
+    background-size: auto, auto, auto, 44px 44px, 44px 44px;
+    background-attachment: fixed;
+    overflow: hidden;
+  }
+
+  /* В§9.5 вЂ” focus-ring always visible, contrast в‰Ґ 4.5:1 */
+  :focus-visible {
+    outline: 2px solid rgba(0, 229, 192, 0.9);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+
+  ::selection {
+    background: rgba(0, 229, 192, 0.30);
+    color: #fff;
+  }
+
+  /* Slim, glassy scrollbars */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.09);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 229, 192, 0.28);
+    background-clip: padding-box;
+  }
+}
+
+@layer components {
+  /* Glass surfaces */
+  .glass {
+    @apply border border-white/[0.07] bg-void-850/70 shadow-glass backdrop-blur-glass;
+  }
+
+  .glass-panel {
+    @apply rounded-card border border-white/[0.07] bg-void-850/60 backdrop-blur-glass;
+  }
+
+  /* A "deck": the futuristic surface used for offices and desks. */
+  .deck {
+    @apply relative overflow-hidden rounded-card border border-white/[0.07]
+      bg-gradient-to-b from-void-800/90 to-void-900/95 shadow-deck backdrop-blur-glass;
+  }
+
+  /* Holographic edge highlight that appears on hover. */
+  .deck::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      140deg,
+      rgba(0, 229, 192, 0.16),
+      transparent 32%,
+      transparent 68%,
+      rgba(255, 92, 212, 0.12)
+    );
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+
+  .deck:hover::after {
+    opacity: 1;
+  }
+
+  /* A slow scanline for "live" surfaces (director core, running desk). */
+  .scanline::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 26%;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      rgba(0, 229, 192, 0.10),
+      rgba(0, 229, 192, 0.02),
+      transparent
+    );
+    animation: scan 4.5s ease-in-out infinite;
+  }
+
+  .surface-row {
+    @apply rounded-control border border-transparent transition-colors duration-150;
+  }
+
+  .surface-row:hover {
+    @apply border-white/[0.08] bg-white/[0.035];
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-xs font-medium leading-none;
+  }
+
+  .pill-new {
+    @apply pill bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/30;
+    box-shadow: 0 0 12px rgba(255, 176, 32, 0.28);
+  }
+
+  .pill-archive {
+    @apply pill bg-white/[0.05] text-archive-100 ring-1 ring-inset ring-white/10;
+  }
+
+  .pill-merged {
+    @apply pill bg-amber-500/20 text-amber-200 ring-1 ring-inset ring-amber-500/40;
+    box-shadow: 0 0 12px rgba(255, 176, 32, 0.35);
+  }
+
+  .pill-status {
+    @apply pill bg-white/[0.06] text-slate-300 ring-1 ring-inset ring-white/10;
+  }
+
+  /* Plasma = live/active state in the new UI. */
+  .pill-live {
+    @apply pill bg-plasma-500/15 text-plasma-300 ring-1 ring-inset ring-plasma-500/35;
+    box-shadow: 0 0 12px rgba(0, 229, 192, 0.30);
+  }
+
+  .pill-flux {
+    @apply pill bg-flux-400/15 text-flux-300 ring-1 ring-inset ring-flux-400/35;
+  }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-1.5 rounded-control px-3 py-1.5
+      text-sm font-medium transition-all duration-150 disabled:cursor-not-allowed
+      disabled:opacity-45;
+  }
+
+  .btn-ghost {
+    @apply btn text-slate-300 hover:bg-white/[0.06] hover:text-white active:scale-[0.98];
+  }
+
+  /* Primary action is now plasma, not amber: the future is cyan. */
+  .btn-accent {
+    @apply btn bg-gradient-to-b from-plasma-400 to-plasma-600 text-void-950 shadow-plasma-glow
+      hover:from-plasma-300 hover:to-plasma-500 active:scale-[0.98] active:shadow-none;
+  }
+
+  /* Amber remains the "merge / new" action. */
+  .btn-amber {
+    @apply btn bg-gradient-to-b from-amber-400 to-amber-600 text-void-950 shadow-amber-glow
+      hover:from-amber-300 hover:to-amber-500 active:scale-[0.98] active:shadow-none;
+  }
+
+  .btn-secondary {
+    @apply btn border border-white/10 bg-white/[0.04] text-slate-200
+      hover:border-plasma-500/35 hover:bg-plasma-500/[0.08] active:scale-[0.98];
+  }
+
+  .btn-danger {
+    @apply btn border border-danger-500/40 bg-danger-500/10 text-danger-400
+      hover:bg-danger-500/20 active:scale-[0.98];
+  }
+
+  .field {
+    @apply w-full rounded-control border border-white/10 bg-void-950/75 px-3 py-2 text-sm
+      text-slate-100 placeholder:text-slate-500 transition-colors
+      focus:border-plasma-500/60 focus:outline-none focus:ring-2 focus:ring-plasma-500/20;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400;
+  }
+
+  .mono {
+    @apply font-mono text-xs tabular-nums text-slate-400;
+  }
+
+  /* Amber left rail for merged clients (В§9.2). */
+  .rail-active {
+    box-shadow: inset 3px 0 0 0 #00e5c0;
+  }
+
+  .rail-merged {
+    box-shadow: inset 3px 0 0 0 #ffb020, inset 0 0 24px rgba(255, 176, 32, 0.06);
+  }
+
+  .divider {
+    @apply h-px w-full bg-white/[0.06];
+  }
+
+  .skeleton {
+    @apply rounded-control bg-white/[0.05];
+    background-image: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.02) 0%,
+      rgba(255, 255, 255, 0.07) 50%,
+      rgba(255, 255, 255, 0.02) 100%
+    );
+    background-size: 400px 100%;
+    background-repeat: no-repeat;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  /* Futuristic mono micro-label used for telemetry. */
+  .telemetry {
+    @apply font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500;
+  }
+
+  .holo-ring {
+    @apply rounded-full border border-plasma-500/25;
+    box-shadow: inset 0 0 18px rgba(0, 229, 192, 0.10);
+  }
+}
+
+/* В§9.5 вЂ” prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
